@@ -1,0 +1,137 @@
+// Earnings Reaction Engine — Prisma schema
+// Single PostgreSQL datasource used for both local and production environments
+// (see README for local Postgres setup via Docker, or point DATABASE_URL at a
+// free Neon/Supabase branch). Using one provider avoids schema drift between
+// environments.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Non-pooled connection, used only for migrations. Required by pooled
+  // providers like Neon; for a plain local/non-pooled Postgres, set this to
+  // the same value as DATABASE_URL (see .env.example).
+  directUrl = env("DIRECT_URL")
+}
+
+enum EarningsTiming {
+  BEFORE_MARKET
+  AFTER_MARKET
+}
+
+enum GuidanceStatus {
+  RAISED
+  MAINTAINED
+  LOWERED
+  MIXED
+  NONE
+}
+
+/// Data provenance label. Everything shipped with this project is DEMO —
+/// synthetically generated data clearly labeled as such in the UI. The field
+/// exists so a future real-data ingestion pipeline can coexist with demo
+/// records without conflating the two.
+enum DataSource {
+  DEMO
+  PRODUCTION
+}
+
+model Company {
+  id             String          @id @default(cuid())
+  ticker         String          @unique
+  companyName    String
+  sector         String
+  industry       String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  earningsEvents EarningsEvent[]
+
+  @@index([sector])
+  @@index([industry])
+}
+
+model EarningsEvent {
+  id        String     @id @default(cuid())
+  companyId String
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  // Earnings info
+  earningsDate         DateTime
+  earningsReleaseTime  EarningsTiming
+  fiscalQuarter        Int
+  fiscalYear           Int
+  marketCapAtEarnings  Float // USD millions, as of the earnings date
+
+  // EPS
+  actualEps            Float?
+  estimatedEps         Float?
+  epsSurprisePercent   Float? // null when an input is missing/unusable — never NaN/Infinity
+
+  // Revenue (USD millions)
+  actualRevenue           Float?
+  estimatedRevenue        Float?
+  revenueSurprisePercent  Float?
+
+  // Guidance
+  guidanceStatus GuidanceStatus
+
+  /// Denormalized booleans (derived from lib/analytics/surprise.ts at ingestion
+  /// time) so beat/miss/reaction filters can be pushed down to indexed SQL
+  /// `WHERE` clauses instead of computed per-row at query time.
+  epsBeat          Boolean?
+  revenueBeat      Boolean?
+  reactionPositive Boolean @default(false)
+
+  // Prices — entry/exit resolved using the look-ahead-safe timing rule
+  // (see lib/analytics/timing.ts and the Methodology page)
+  stockPriceBeforeEarnings Float
+  entryPrice               Float
+  exitPrice1d              Float
+  exitPrice5d              Float
+  exitPrice20d             Float
+  exitPrice60d             Float
+
+  // Returns, decimal fraction (0.05 = +5%)
+  nextDayReturn    Float
+  fiveDayReturn    Float
+  twentyDayReturn  Float
+  sixtyDayReturn   Float
+
+  // Benchmark (SPY by default)
+  benchmarkTicker    String @default("SPY")
+  benchmark1dReturn  Float
+  benchmark5dReturn  Float
+  benchmark20dReturn Float
+  benchmark60dReturn Float
+
+  // Excess returns = event return − benchmark return over the same window
+  nextDayExcessReturn   Float
+  fiveDayExcessReturn   Float
+  twentyDayExcessReturn Float
+  sixtyDayExcessReturn  Float
+
+  dataSource DataSource @default(DEMO)
+
+  /// Daily close-price series for both the stock and the benchmark, spanning
+  /// relative trading day -5 through +60 (day 0 = entry day, see Methodology).
+  /// Stored as JSON: Array<{ day: number; stockClose: number; benchmarkClose: number }>.
+  /// Powers the Event Study page's day-by-day cumulative return chart.
+  dailySeries Json
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId, earningsDate])
+  @@index([earningsDate])
+  @@index([guidanceStatus])
+  @@index([epsSurprisePercent])
+  @@index([revenueSurprisePercent])
+  @@index([marketCapAtEarnings])
+  @@index([epsBeat])
+  @@index([revenueBeat])
+  @@index([reactionPositive])
+  @@unique([companyId, fiscalYear, fiscalQuarter], name: "uniqueCompanyFiscalPeriod")
+}
