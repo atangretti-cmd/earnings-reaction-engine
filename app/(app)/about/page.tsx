@@ -88,18 +88,31 @@ export default function AboutPage() {
       </Section>
 
       <Section title="About the Author">
-        <div className="rounded-lg border border-dashed border-hairline bg-surface p-4 text-sm text-ink-muted">
+        <div className="rounded-lg border border-hairline bg-surface p-4 text-sm text-ink-muted">
           <p>
-            {/* TODO: replace with your details */}
-            Built by <span className="text-ink-primary">[Your Name]</span> — finance + software engineering
-            project.
+            Built by <span className="text-ink-primary">Adrian Tangretti</span> — finance + software
+            engineering project.
           </p>
           <p className="mt-2 space-x-3">
-            <span className="text-ink-primary">GitHub:</span> [github.com/your-username]
+            <span className="text-ink-primary">GitHub:</span>{" "}
+            <a
+              href="https://github.com/atangretti-cmd"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-series-1 hover:underline"
+            >
+              github.com/atangretti-cmd
+            </a>
             <span className="mx-2">·</span>
-            <span className="text-ink-primary">LinkedIn:</span> [linkedin.com/in/your-profile]
-            <span className="mx-2">·</span>
-            <span className="text-ink-primary">Email:</span> [you@example.com]
+            <span className="text-ink-primary">LinkedIn:</span>{" "}
+            <a
+              href="https://www.linkedin.com/in/adrian-tangretti-1806723ab"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-series-1 hover:underline"
+            >
+              linkedin.com/in/adrian-tangretti
+            </a>
           </p>
         </div>
       </Section>
